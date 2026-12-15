@@ -1,60 +1,63 @@
-# Bitácora M4 · Calidad de código y seguridad
+# Bitácora M4 · Calidad antes del deploy
 
-Fecha de actualización: 2026-12-15  
-Rama de trabajo: `feat/calidad-m4`
+Fecha: 2026-12-15
 
-## Paso 1 · Regla de negocio y `POST /pedidos`
+Rama: `feat/calidad-m4`
 
-- Commit `342c151` (`feat: agregar endpoint POST /pedidos y tests de casos borde`).
-- Implementa validación del body, cálculos de precio y descuento en servidor, bloqueo ordenado de productos y descuento transaccional de stock. Si falta stock, revierte la transacción.
-- Verificación informada en la sesión: `api` 50/50 tests (incluye los 4 tests de integración con PostgreSQL), `web` 7/7 tests; lint TypeScript de ambas carpetas aprobado.
-- La integración requiere una base dedicada indicada por `DATABASE_URL_TEST`. La base local `feria_andina_test` fue creada para correr la suite.
-- Cobertura (`npm test -- --coverage`, V8): 95.48% statements, 92.18% branches, 97.14% functions y 95.39% lines.
-- Archivos con líneas sin cubrir: `src/config/db.ts` (10-11), `src/middlewares/errorHandler.ts` (18), `src/services/pedidos.ts` (115), `src/validations/pedidos.ts` (23, 37) y `src/validations/productos.ts` (12). Suite completa: 50/50 tests y 4/4 archivos aprobados.
+## Tests
 
-## Paso 2 · Refactor
+- **Regla elegida:** creación de pedidos con descuentos y stock. El servidor es la fuente de verdad para precios, descuentos aplicados, subtotales y stock disponible.
+- **Casos borde propuestos por IA y validados contra `docs/api-pedidos.md` y las pruebas:**
+  - ✅ Descuento 0 y 1; ambos límites están permitidos.
+  - ✅ Descuento con 4 decimales (`0.1234`) aceptado; 5 decimales (`0.12345`, `0.00001`) rechazados porque PostgreSQL persiste `NUMERIC(5, 4)`.
+  - ✅ Cantidad exactamente igual al stock; compra válida.
+  - ✅ Cantidad superior al stock y stock igual a 0; `409` y rollback de los otros ítems.
+  - ✅ Dos pedidos concurrentes por las últimas unidades; uno obtiene `201` y el otro `409`.
+  - ✅ Producto inactivo o inexistente (`404`), producto de otra cooperativa (`400`) y producto duplicado (`400`).
+  - ✅ Descuento negativo, superior a 1, no numérico, no finito y con exceso de precisión (`400`).
+  - ❌ Transiciones/cancelación de pedidos: no aplican a `POST /pedidos`, que solo crea pedidos.
+- **Integración:** ejecución final de `npm test` con PostgreSQL de prueba y Supertest: 6 archivos, 55/55 tests. Incluye pedido válido (`201`), body inválido (`400`), stock insuficiente (`409` con rollback), concurrencia, límite de solicitudes y JSON malformado.
+- **Cobertura final** (`npm test -- --coverage`, V8): 95.67% statements, 90.12% branches, 97.36% functions y 95.60% lines. Líneas aún no cubiertas: `src/config/db.ts` (10-11), `src/middlewares/errorHandler.ts` (27), `src/middlewares/limitadorPedidos.ts` (33), `src/services/pedidos.ts` (147), `src/validations/pedidos.ts` (24, 38) y `src/validations/productos.ts` (12).
 
-- Commit `b5af4d8` (`refactor: separar validacion y descuento de stock en pedidos`).
-- Se extrajeron `obtenerProductosPedido` y `descontarStockYCalcularItems` de `crearPedido` para separar validaciones y bloqueos de productos del descuento de stock y el cálculo de subtotales. Se conservaron consultas, orden transaccional y errores del contrato.
-- Antes del cambio: `api/src/services/pedidos.test.ts`, 8/8 tests.
-- Después del cambio: suite completa de API, 50/50 tests incluyendo integración; `npm run lint` aprobado.
+## Refactors
 
-## Paso 3 · Revisión de código
+| Smell diagnosticado | Archivo | Commit | Cambio |
+|---|---|---|---|
+| `crearPedido` concentraba validación de cooperativa/productos, bloqueo, stock y cálculo | `api/src/services/pedidos.ts` | `b5af4d8` | Extraer `obtenerProductosPedido` y `descontarStockYCalcularItems`. |
+| El mapeo de filas SQL al DTO público estaba mezclado con las inserciones transaccionales | `api/src/services/pedidos.ts` | `13ee8c7` | Extraer `mapearItemPedidoCreado` y `mapearPedidoCreado`. |
+| `validarItem` mezcla verificación de forma, unicidad y reglas de cantidad/descuento | `api/src/validations/pedidos.ts` | Diagnóstico, sin cambio | Se mantuvo para no fragmentar cuatro comprobaciones breves sin una mejora clara. |
 
-- Revisión local de `api/src/services/pedidos.ts`: consultas parametrizadas; productos bloqueados en orden ascendente para reducir interbloqueos; cambios de stock, pedido y detalle dentro de una transacción.
-- PR #1 (`DrakoZE/Feria-Andina-Proyecto#1`): la página y sus checks no fueron accesibles desde este entorno; se revisó el diff de la rama remota localmente. Se detectó que descuentos con más de 4 decimales se calculaban con la precisión original, mientras PostgreSQL los almacenaba como `NUMERIC(5, 4)`. La validación ahora limita la precisión a 4 decimales, alineada con la columna; se documentó la regla y se agregaron casos de prueba. Los dos casos nuevos fallaron antes del fix y pasaron después.
+Los dos refactors se guardaron en commits separados y sus pruebas de servicio (8/8) y lint pasaron después de cada cambio.
 
-## Paso 4 · Seguridad
+## Code review (PR: [#2](https://github.com/DrakoZE/Feria-Andina-Proyecto/pull/2))
 
-### Dependencias
+| Comentario de la IA | Veredicto | Motivo |
+|---|---|---|
+| El descuento podía tener más precisión que `NUMERIC(5, 4)`, dejando descuento persistido y subtotal inconsistentes. | 🟢 Correcto | Se reprodujo con 5 decimales; validación ahora acepta como máximo 4. Fix `50d806b`; pruebas nuevas fallaron antes y pasan después. |
+| La creación de pedidos no exige autenticación. | 🟡 Discutible | Se decidió que el checkout de clientes sea público y no contiene credenciales en el frontend. Se limita el abuso por IP; futuros endpoints de lectura/gestión de pedidos necesitarán autorización. |
 
-- `npm audit` en `api/`: 0 vulnerabilidades reportadas (210 dependencias analizadas).
-- `npm audit` en `web/`: 0 vulnerabilidades reportadas (160 dependencias analizadas).
+- **Mi observación:** un body JSON malformado llegaba al handler genérico y recibía `500`. La prueba Supertest fallaba antes (`500` frente al `400` esperado); el middleware ahora responde `400` con error genérico. Corregido en `cc9a4c9`.
+- Revisión del módulo middleware en el PR propio: el limitador usa memoria del proceso. Para varias réplicas se requiere un store compartido o rate limit en el gateway; el proxy de producción debe configurarse para que `req.ip` represente la IP cliente correcta.
 
-### Búsqueda de secretos
+## Seguridad
 
-- Búsqueda estática de patrones comunes de claves privadas y tokens en archivos del proyecto, excluyendo `.env`, dependencias instaladas y `.git`: sin coincidencias.
-- No se leyeron archivos `.env`. La búsqueda por patrones no garantiza detectar todos los secretos posibles.
+- **`npm audit`:** `api` 0 vulnerabilidades (210 dependencias); `web` 0 vulnerabilidades (160 dependencias). No se agregaron dependencias para los cambios.
+- **Secretos:** búsqueda de patrones comunes de claves privadas y tokens en archivos actuales y commits del historial: sin coincidencias. `.env` no se leyó y no hay archivos `.env` versionados. La búsqueda por patrones no detecta todos los secretos posibles.
+- **Control de acceso / diseño:** `/productos` es lectura pública y el POST es checkout de invitado por decisión de producto. El limitador `10 pedidos/minuto/IP` mitiga abuso básico. El estado y los datos de pedido no se exponen por GET/PATCH en esta API. Si se agregan endpoints de gestión, deben exigir identidad y autorización.
+- **Vulnerabilidad corregida — OWASP A06:2025 Insecure Design (abuso de recursos):** `POST /pedidos` no tenía límite por IP. Se agregó límite de 10 solicitudes por minuto y respuesta `429` con `Retry-After`, sin dependencias. La prueba esperaba `429` en la solicitud 11; antes del fix recibía `400`, después recibe `429`. Commit `cc9a4c9`.
+- **Manejo de excepciones — OWASP A10:2025:** JSON malformado devolvía `500`; ahora devuelve `400` sin filtrar detalles. Test red/green documentado arriba; commit `cc9a4c9`.
+- **Límite operativo:** el rate limit está en memoria y aplica por proceso. No equivale a una protección distribuida contra bots; configurar un gateway/store compartido antes de escalar a varias instancias.
 
-### Revisión OWASP Top 10:2025
+## Entrega
 
-Revisión estática de las rutas actuales (`GET /productos` y `POST /pedidos`) y sus validaciones, servicios y middleware.
+- Repositorio: [DrakoZE/Feria-Andina-Proyecto](https://github.com/DrakoZE/Feria-Andina-Proyecto)
+- PR revisado: [#2](https://github.com/DrakoZE/Feria-Andina-Proyecto/pull/2)
+- Bitácora: `docs/bitacora-m4.md`
+- Commits M4: `342c151` (endpoint y tests), `b5af4d8` (refactor 1), `50d806b` (precisión de descuentos), `cc9a4c9` (antiabuso y JSON), `13ee8c7` (refactor 2), `5c638c7` (bitácora/contrato) y `6ec7efe` (reflexión y regla sugerida).
 
-| Categoría | Observación |
-|---|---|
-| A01 Broken Access Control | Las rutas no tienen autenticación ni autorización. El MVP documenta que no incluye autenticación; limitar el acceso antes de usar datos reales o exponer la API públicamente. |
-| A02 Security Misconfiguration | No se observan middleware explícitos de encabezados de seguridad ni límites de tasa. `express.json()` conserva su límite predeterminado. Revisar HTTPS, CORS y configuración del proxy al desplegar. |
-| A03 Software Supply Chain Failures | Hay lockfiles y `npm audit` no reporta vulnerabilidades conocidas. El chequeo no evalúa procedencia, scripts ni integridad del proceso de publicación. |
-| A04 Cryptographic Failures | No se encontró material de clave en la búsqueda estática. El cifrado de tráfico y el almacenamiento de credenciales dependen de la configuración del despliegue/PostgreSQL; no se verificaron aquí. |
-| A05 Injection | Las consultas de productos y pedidos usan parámetros SQL; no se observó concatenación de valores de usuario en SQL. |
-| A06 Insecure Design | La transacción y el bloqueo de stock previenen sobreventa. Falta protección contra abuso por volumen (rate limiting); el descuento de hasta 100% está permitido por contrato. |
-| A07 Authentication Failures | No hay autenticación, de acuerdo con el alcance documentado del MVP. No usar endpoints de escritura en producción pública sin definir identidad y autorización. |
-| A08 Software or Data Integrity Failures | Los importes se calculan en servidor y el cliente no aporta precios ni totales. No se revisaron controles de integridad del pipeline de despliegue. |
-| A09 Security Logging and Alerting Failures | No hay logging estructurado ni alertas para fallos de negocio o errores internos. El manejador evita filtrar detalles del error al cliente. |
-| A10 Mishandling of Exceptional Conditions | Errores HTTP controlados tienen respuesta JSON genérica para errores internos. Conviene registrar fallos internos y proteger el rollback ante un fallo secundario para conservar el error original. |
+## Reflexión (borrador para adaptar)
 
-Fuente de categorías: [OWASP Top 10:2025](https://top10.owasp.org/).
-
-## Paso 5 · Documentación
-
-- Esta bitácora registra hashes, cambios, resultados de pruebas y hallazgos para continuar el seguimiento del módulo.
+- **Caso borde que la IA ayudó a detectar:** aceptar descuentos con más precisión que la columna SQL podía guardar; también se cubrió la concurrencia por las últimas unidades.
+- **Sugerencia descartada:** probar transiciones y cancelación de estados dentro de `POST /pedidos`; esos casos pertenecen a otros endpoints.
+- **Comentario más difícil de evaluar:** exigir autenticación para crear pedidos. Se decidió mantener checkout de invitado público y reducir abuso con límite por IP, sin exponer una clave en el frontend.
+- **Regla propuesta para `AGENTS.md`:** “Los endpoints públicos de escritura deben tener validación de tamaño y formato, protección contra abuso probada y límites documentados; nunca incluir secretos de servidor en el frontend. Toda ruta que lea o modifique pedidos existentes debe exigir autorización.”

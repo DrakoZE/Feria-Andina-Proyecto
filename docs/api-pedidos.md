@@ -139,6 +139,11 @@ Crea un pedido para una cooperativa, descuenta el stock de cada producto dentro 
 
 **Errores de `POST /pedidos`**
 
+- `429 Too Many Requests` — La IP supera 10 solicitudes de creación de pedidos por minuto. La respuesta incluye `Retry-After` con los segundos restantes:
+```json
+{ "error": "Demasiados pedidos desde esta conexión. Intentá de nuevo más tarde." }
+```
+
 - `400 Bad Request` — Cuerpo ausente, campos obligatorios faltantes, tipos inválidos o `productoId` duplicado:
 ```json
 { "error": "Datos de entrada inválidos" }
@@ -359,6 +364,7 @@ api/
 | `POST /pedidos` | Algún `productoId` no existe en `productos` o tiene `activo = false` | `api/src/services/pedidos.ts` | `404` | `"Producto no encontrado"` |
 | `POST /pedidos` | Algún producto tiene `productos.cooperativa_id !== cooperativaId` | `api/src/services/pedidos.ts` | `400` | `"Todos los productos deben pertenecer a la misma cooperativa"` |
 | `POST /pedidos` | `UPDATE productos SET stock = stock - $1 WHERE id = $2 AND stock >= $1` no actualiza filas | `api/src/services/pedidos.ts` | `409` | `"Stock insuficiente"` |
+| `POST /pedidos` | La IP supera 10 solicitudes de creación de pedidos en una ventana de 60 segundos | `api/src/middlewares/limitadorPedidos.ts` | `429` | `"Demasiados pedidos desde esta conexión. Intentá de nuevo más tarde."` |
 | `GET /pedidos/:id` | `:id` no es un entero positivo | `api/src/validations/pedidos.ts` | `400` | `"Datos de entrada inválidos"` |
 | `GET /pedidos/:id` | No existe registro en `pedidos` con ese `id` | `api/src/services/pedidos.ts` | `404` | `"Pedido no encontrado"` |
 | `PATCH /pedidos/:id/estado` | `:id` inválido o `req.body.estado` ausente o no string | `api/src/validations/pedidos.ts` | `400` | `"Datos de entrada inválidos"` |

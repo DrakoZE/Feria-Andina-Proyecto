@@ -107,6 +107,38 @@ function convertirFechaIso(valor: Date | string): string {
   return valor instanceof Date ? valor.toISOString() : new Date(valor).toISOString();
 }
 
+function mapearItemPedidoCreado(
+  id: number,
+  item: ItemPedidoCalculado
+): ItemPedidoCreado {
+  return {
+    id,
+    productoId: item.productoId,
+    nombreProducto: item.nombreProducto,
+    cantidad: item.cantidad,
+    precioUnitario: item.precioUnitario,
+    descuento: item.descuento,
+    subtotal: item.subtotal,
+  };
+}
+
+function mapearPedidoCreado(
+  pedido: FilaPedidoInsertadoDb,
+  items: ItemPedidoCreado[]
+): PedidoCreado {
+  return {
+    id: pedido.id,
+    cooperativaId: pedido.cooperativa_id,
+    nombreComprador: pedido.nombre_comprador,
+    contactoComprador: pedido.contacto_comprador,
+    estado: pedido.estado,
+    total: Number(pedido.total),
+    creadoEn: convertirFechaIso(pedido.creado_en),
+    actualizadoEn: convertirFechaIso(pedido.actualizado_en),
+    items,
+  };
+}
+
 async function ejecutarEnTransaccion<Resultado>(
   consultor: ConsultorDb,
   operacion: (cliente: ClienteDb) => Promise<Resultado>
@@ -245,27 +277,9 @@ export async function crearPedido(
           item.subtotal,
         ]);
 
-      itemsCreados.push({
-        id: detalleInsertado[0]!.id,
-        productoId: item.productoId,
-        nombreProducto: item.nombreProducto,
-        cantidad: item.cantidad,
-        precioUnitario: item.precioUnitario,
-        descuento: item.descuento,
-        subtotal: item.subtotal,
-      });
+      itemsCreados.push(mapearItemPedidoCreado(detalleInsertado[0]!.id, item));
     }
 
-    return {
-      id: pedido.id,
-      cooperativaId: pedido.cooperativa_id,
-      nombreComprador: pedido.nombre_comprador,
-      contactoComprador: pedido.contacto_comprador,
-      estado: pedido.estado,
-      total: Number(pedido.total),
-      creadoEn: convertirFechaIso(pedido.creado_en),
-      actualizadoEn: convertirFechaIso(pedido.actualizado_en),
-      items: itemsCreados,
-    };
+    return mapearPedidoCreado(pedido, itemsCreados);
   });
 }

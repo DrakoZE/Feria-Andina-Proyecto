@@ -10,6 +10,15 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ): void {
+  if (
+    err instanceof SyntaxError &&
+    'type' in err &&
+    err.type === 'entity.parse.failed'
+  ) {
+    res.status(400).json({ error: 'Datos de entrada inválidos' });
+    return;
+  }
+
   if (err instanceof ErrorHttp) {
     res.status(err.status).json({ error: err.message });
     return;
