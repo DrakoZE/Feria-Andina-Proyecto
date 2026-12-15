@@ -6,6 +6,7 @@ import type {
 
 const MAX_NOMBRE_COMPRADOR = 120;
 const MAX_CONTACTO_COMPRADOR = 160;
+const MAX_DECIMALES_DESCUENTO = 4;
 
 function esObjetoPlano(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
@@ -56,7 +57,8 @@ function validarItem(
     typeof descuento !== 'number' ||
     !Number.isFinite(descuento) ||
     descuento < 0 ||
-    descuento > 1
+    descuento > 1 ||
+    !Number.isInteger(descuento * 10 ** MAX_DECIMALES_DESCUENTO)
   ) {
     throw new ErrorHttp(400, 'Descuento inválido');
   }

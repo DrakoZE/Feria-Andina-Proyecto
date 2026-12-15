@@ -42,7 +42,26 @@ describe('validarCrearPedido', () => {
     }
   );
 
-  it.each([-0.01, 1.01, Number.NaN, Number.POSITIVE_INFINITY, '0.1', null])(
+  it('acepta un descuento con la precisión máxima de cuatro decimales', () => {
+    const payload = {
+      ...crearPayloadBase(),
+      items: [{ productoId: 10, cantidad: 1, descuento: 0.1234 }],
+    };
+
+    const resultado = validarCrearPedido(payload);
+    expect(resultado.items[0]?.descuento).toBe(0.1234);
+  });
+
+  it.each([
+    -0.01,
+    1.01,
+    0.12345,
+    0.00001,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    '0.1',
+    null,
+  ])(
     'rechaza con 400 Descuento inválido cuando descuento es %s',
     (descuentoInvalido) => {
       const payload = {

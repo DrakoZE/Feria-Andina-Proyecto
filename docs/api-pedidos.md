@@ -100,7 +100,7 @@ Crea un pedido para una cooperativa, descuenta el stock de cada producto dentro 
 - `items`: arreglo no vacío de ítems sin `productoId` repetidos:
   - `productoId`: entero positivo requerido.
   - `cantidad`: entero mayor que 0 requerido.
-  - `descuento`: número opcional entre `0` y `1` inclusive (por defecto `0`).
+  - `descuento`: número opcional entre `0` y `1` inclusive, con un máximo de 4 decimales (por defecto `0`).
 
 **Respuesta `201 Created`**
 *(Ejemplo: ítem 1 con `precioUnitario: 1500`, `cantidad: 2`, `descuento: 0.1` -> `subtotal: 2700`; ítem 2 con `precioUnitario: 800`, `cantidad: 2`, `descuento: 0` -> `subtotal: 1600`; `total: 2700 + 1600 = 4300`.)*
@@ -154,7 +154,7 @@ Crea un pedido para una cooperativa, descuenta el stock de cada producto dentro 
 { "error": "Cantidad inválida" }
 ```
 
-- `400 Bad Request` — `descuento` menor que `0`, mayor que `1` o no numérico:
+- `400 Bad Request` — `descuento` no numérico, menor que `0`, mayor que `1` o con más de 4 decimales:
 ```json
 { "error": "Descuento inválido" }
 ```
@@ -354,7 +354,7 @@ api/
 | `POST /pedidos` | Body ausente, campos requeridos faltantes (`cooperativaId`, `nombreComprador`, `contactoComprador`), `cooperativaId` o `productoId` no entero positivo, o `productoId` repetido | `api/src/validations/pedidos.ts` | `400` | `"Datos de entrada inválidos"` |
 | `POST /pedidos` | `items` ausente, no es arreglo o está vacío (`length === 0`) | `api/src/validations/pedidos.ts` | `400` | `"El pedido debe tener al menos un producto"` |
 | `POST /pedidos` | `cantidad` menor o igual a `0`, decimal o no numérica (`!Number.isInteger(cantidad) \|\| cantidad <= 0`) | `api/src/validations/pedidos.ts` | `400` | `"Cantidad inválida"` |
-| `POST /pedidos` | `descuento` presente y no numérico, `< 0` o `> 1` | `api/src/validations/pedidos.ts` | `400` | `"Descuento inválido"` |
+| `POST /pedidos` | `descuento` presente y no numérico, `< 0`, `> 1` o con más de 4 decimales (la columna es `NUMERIC(5, 4)`) | `api/src/validations/pedidos.ts` | `400` | `"Descuento inválido"` |
 | `POST /pedidos` | No existe la `cooperativaId` en `cooperativas` | `api/src/services/pedidos.ts` | `404` | `"Cooperativa no encontrada"` |
 | `POST /pedidos` | Algún `productoId` no existe en `productos` o tiene `activo = false` | `api/src/services/pedidos.ts` | `404` | `"Producto no encontrado"` |
 | `POST /pedidos` | Algún producto tiene `productos.cooperativa_id !== cooperativaId` | `api/src/services/pedidos.ts` | `400` | `"Todos los productos deben pertenecer a la misma cooperativa"` |

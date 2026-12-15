@@ -22,7 +22,7 @@ Rama de trabajo: `feat/calidad-m4`
 ## Paso 3 · Revisión de código
 
 - Revisión local de `api/src/services/pedidos.ts`: consultas parametrizadas; productos bloqueados en orden ascendente para reducir interbloqueos; cambios de stock, pedido y detalle dentro de una transacción.
-- No se recibió enlace de PR. La revisión queda limitada al módulo local y no sustituye la revisión del PR.
+- PR #1 (`DrakoZE/Feria-Andina-Proyecto#1`): la página y sus checks no fueron accesibles desde este entorno; se revisó el diff de la rama remota localmente. Se detectó que descuentos con más de 4 decimales se calculaban con la precisión original, mientras PostgreSQL los almacenaba como `NUMERIC(5, 4)`. La validación ahora limita la precisión a 4 decimales, alineada con la columna; se documentó la regla y se agregaron casos de prueba. Los dos casos nuevos fallaron antes del fix y pasaron después.
 
 ## Paso 4 · Seguridad
 
