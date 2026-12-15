@@ -16,8 +16,8 @@ Rama: `feat/calidad-m4`
   - ✅ Producto inactivo o inexistente (`404`), producto de otra cooperativa (`400`) y producto duplicado (`400`).
   - ✅ Descuento negativo, superior a 1, no numérico, no finito y con exceso de precisión (`400`).
   - ❌ Transiciones/cancelación de pedidos: no aplican a `POST /pedidos`, que solo crea pedidos.
-- **Integración:** `POST /pedidos` con PostgreSQL de prueba y Supertest: caso válido `201`, body inválido `400`, falta de stock `409` con rollback y concurrencia. La ejecución completa anterior al último cambio pasó 50/50. Las pruebas nuevas posteriores cubren limitador y JSON inválido; el conjunto unitario actual pasa 51/51. Hay que repetir `npm test` con `DATABASE_URL_TEST` después de estos cambios para confirmar la integración actual.
-- **Cobertura anterior a las pruebas nuevas:** 95.48% statements, 92.18% branches, 97.14% functions y 95.39% lines. No estaba probado el manejo de JSON malformado ni el límite de solicitudes. Recalcular con `npm test -- --coverage` luego del último cambio; las líneas sin cubrir del reporte previo fueron `src/config/db.ts` (10-11), `src/middlewares/errorHandler.ts` (18), `src/services/pedidos.ts` (115), `src/validations/pedidos.ts` (23, 37) y `src/validations/productos.ts` (12).
+- **Integración:** ejecución final de `npm test` con PostgreSQL de prueba y Supertest: 6 archivos, 55/55 tests. Incluye pedido válido (`201`), body inválido (`400`), stock insuficiente (`409` con rollback), concurrencia, límite de solicitudes y JSON malformado.
+- **Cobertura final** (`npm test -- --coverage`, V8): 95.67% statements, 90.12% branches, 97.36% functions y 95.60% lines. Líneas aún no cubiertas: `src/config/db.ts` (10-11), `src/middlewares/errorHandler.ts` (27), `src/middlewares/limitadorPedidos.ts` (33), `src/services/pedidos.ts` (147), `src/validations/pedidos.ts` (24, 38) y `src/validations/productos.ts` (12).
 
 ## Refactors
 
