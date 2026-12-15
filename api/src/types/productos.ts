@@ -39,6 +39,17 @@ export interface RespuestaProductos {
 }
 
 /**
+ * Conexión dedicada para ejecutar múltiples consultas dentro de una transacción.
+ */
+export interface ClienteDb {
+  query<Fila>(
+    sql: string,
+    parametros: ReadonlyArray<string | number>
+  ): Promise<{ rows: Fila[] }>;
+  release(): void;
+}
+
+/**
  * Abstracción mínima para ejecutar consultas SQL parametrizadas.
  */
 export interface ConsultorDb {
@@ -46,4 +57,5 @@ export interface ConsultorDb {
     sql: string,
     parametros: ReadonlyArray<string | number>
   ): Promise<{ rows: Fila[] }>;
+  conectar?: () => Promise<ClienteDb>;
 }
