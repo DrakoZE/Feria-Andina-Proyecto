@@ -53,6 +53,7 @@ Los dos refactors se guardaron en commits separados y sus pruebas de servicio (8
 - Repositorio: [DrakoZE/Feria-Andina-Proyecto](https://github.com/DrakoZE/Feria-Andina-Proyecto)
 - PR revisado: [#2](https://github.com/DrakoZE/Feria-Andina-Proyecto/pull/2)
 - Bitácora: `docs/bitacora-m4.md`
+- Commits M4: `342c151` (endpoint y tests), `b5af4d8` (refactor 1), `50d806b` (precisión de descuentos), `cc9a4c9` (antiabuso y JSON), `13ee8c7` (refactor 2), `5c638c7` (bitácora/contrato) y `6ec7efe` (reflexión y regla sugerida).
 
 ## Reflexión (borrador para adaptar)
 
