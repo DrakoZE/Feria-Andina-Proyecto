@@ -1,0 +1,103 @@
+openapi: 3.0.3
+info:
+  title: Feria Andina API
+  version: 0.5.0
+  description: Contrato de las rutas actualmente montadas en api/src/app.ts.
+servers:
+  - url: http://localhost:3000
+paths:
+  /productos:
+    get:
+      summary: Lista productos de una cooperativa
+      parameters:
+        - in: query
+          name: cooperativaId
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: pagina
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Página del catálogo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [productos, pagina, porPagina]
+                properties:
+                  productos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nombre, precio, stock]
+                      properties:
+                        id: { type: integer }
+                        nombre: { type: string }
+                        precio: { type: number }
+                        stock: { type: integer }
+                  pagina: { type: integer }
+                  porPagina: { type: integer, example: 20 }
+        '400':
+          description: Falta cooperativaId o algún parámetro es inválido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /pedidos:
+    post:
+      summary: Crea un pedido y descuenta existencias
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cooperativaId, nombreComprador, contactoComprador, items]
+              properties:
+                cooperativaId: { type: integer, minimum: 1 }
+                nombreComprador: { type: string, minLength: 1, maxLength: 120 }
+                contactoComprador: { type: string, minLength: 1, maxLength: 160 }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [productoId, cantidad]
+                    properties:
+                      productoId: { type: integer, minimum: 1 }
+                      cantidad: { type: integer, minimum: 1 }
+                      descuento: { type: number, minimum: 0, maximum: 1, default: 0 }
+      responses:
+        '201': { description: Pedido creado }
+        '400':
+          description: Entrada inválida, producto duplicado o de otra cooperativa, o regla de validación incumplida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Cooperativa o producto no encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Stock insuficiente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Límite de pedidos por IP superado
+          headers:
+            Retry-After:
+              schema: { type: integer }
+              description: Segundos hasta poder reintentar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
