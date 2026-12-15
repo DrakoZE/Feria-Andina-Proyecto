@@ -9,14 +9,15 @@ Rama de trabajo: `feat/calidad-m4`
 - Implementa validación del body, cálculos de precio y descuento en servidor, bloqueo ordenado de productos y descuento transaccional de stock. Si falta stock, revierte la transacción.
 - Verificación informada en la sesión: `api` 50/50 tests (incluye los 4 tests de integración con PostgreSQL), `web` 7/7 tests; lint TypeScript de ambas carpetas aprobado.
 - La integración requiere una base dedicada indicada por `DATABASE_URL_TEST`. La base local `feria_andina_test` fue creada para correr la suite.
-- Cobertura: pendiente de ejecutar en la terminal que conserva `DATABASE_URL_TEST` con `npm test -- --coverage` desde `api/`. En este entorno la variable no está disponible, así que no se generó un reporte completo.
+- Cobertura (`npm test -- --coverage`, V8): 95.48% statements, 92.18% branches, 97.14% functions y 95.39% lines.
+- Archivos con líneas sin cubrir: `src/config/db.ts` (10-11), `src/middlewares/errorHandler.ts` (18), `src/services/pedidos.ts` (115), `src/validations/pedidos.ts` (23, 37) y `src/validations/productos.ts` (12). Suite completa: 50/50 tests y 4/4 archivos aprobados.
 
 ## Paso 2 · Refactor
 
 - Commit `b5af4d8` (`refactor: separar validacion y descuento de stock en pedidos`).
 - Se extrajeron `obtenerProductosPedido` y `descontarStockYCalcularItems` de `crearPedido` para separar validaciones y bloqueos de productos del descuento de stock y el cálculo de subtotales. Se conservaron consultas, orden transaccional y errores del contrato.
 - Antes del cambio: `api/src/services/pedidos.test.ts`, 8/8 tests.
-- Después del cambio: suite unitaria de API, 46/46 tests; `npm run lint` aprobado. Los 4 tests de integración se habían ejecutado y aprobado antes del refactor, pero no pudieron repetirse desde este entorno por falta de `DATABASE_URL_TEST`.
+- Después del cambio: suite completa de API, 50/50 tests incluyendo integración; `npm run lint` aprobado.
 
 ## Paso 3 · Revisión de código
 
