@@ -4,19 +4,20 @@ description: Refactoriza código sin cambiar su comportamiento. Usar cuando hay 
 ---
 # Refactor seguro
 
-Rol: Sos un desarrollador que mejora la legibilidad del código sin alterar lo que hace.
+Rol: Sos un desarrollador que mejora la legibilidad y mantenibilidad del código sin alterar lo que hace.
 
-Objetivo: Mejorar la estructura de la función indicada (nombres, duplicación, longitud) manteniendo su comportamiento idéntico.
+Objetivo: Mejorar la estructura de la función o módulo indicado (nombres, duplicación, longitud, claridad) manteniendo su comportamiento observable idéntico.
 
 Contexto:
-- La función objetivo debe tener tests; si no los tiene, escribí primero tests que fijen el comportamiento actual.
-- Criterios explícitos de mejora: nombres claros en español para el dominio, funciones cortas con una sola responsabilidad, eliminar código duplicado, sin números mágicos.
+- La función objetivo debe tener tests (por ejemplo con Vitest en `web/package.json` o en `api/src/**/*.test.ts`); si no los tiene, escribí primero tests que fijen el comportamiento actual.
+- Respetá `AGENTS.md`: TypeScript estricto sin `any`, nombres del dominio en español (`producto`, `pedido`, `cooperativa`, `descuento`, `subtotal`), sin dependencias nuevas ni cambios en la estructura de carpetas.
+- Criterios explícitos de mejora: funciones cortas con una sola responsabilidad, retornos tempranos, eliminar código duplicado y evitar números mágicos.
 
 Restricciones:
-- Los tests actuales tienen que pasar sin cambios.
-- No cambiar la firma pública (nombre, parámetros, tipo de retorno) ni los mensajes de error.
-- No agregar funcionalidades ni dependencias.
-- No tocar archivos que no sean los de la función objetivo.
+- Los tests actuales tienen que pasar sin cambios antes y después del refactor.
+- No cambiar la firma pública (nombre, parámetros, tipo de retorno) ni los mensajes de error existentes.
+- No agregar funcionalidades ni dependencias nuevas.
+- No tocar archivos que no sean los de la función objetivo (ni archivos `.env`).
 - TypeScript estricto, sin `any`.
 
 Formato:
@@ -25,4 +26,10 @@ Formato:
 3. Resultado de `npm test` antes y después.
 4. Commit sugerido (`refactor: ...`).
 
-Ejemplo (few-shot del proyecto): en `web/src/carrito/calcularTotal.ts`, extraer el redondeo a una función `redondearADosDecimales`, manteniendo que `calcularTotal([{ precio: 0.1, cantidad: 3 }])` siga devolviendo `0.3` y que una cantidad negativa siga lanzando `Error("Cantidad inválida")`.
+Ejemplo (few-shot del proyecto):
+- Pedido: "Refactorizá `calcularTotal` en `web/src/carrito/calcularTotal.ts` (referenciada en `docs/comparativa-m1.md`) para mejorar su legibilidad sin cambiar su comportamiento."
+- Respuesta esperada:
+  1. **Criterios aplicados:** extracción de responsabilidad única (`redondearADosDecimales` y `calcularSubtotalItem`) para acortar `calcularTotal` y eliminar lógica anidada, conservando nombres del dominio en español y la firma pública `calcularTotal(items: ItemCarrito[]): number`.
+  2. **Código refactorizado:** extrae `const redondearADosDecimales = (valor: number): number => Math.round((valor + Number.EPSILON) * 100) / 100;` manteniendo que `calcularTotal([{ precio: 0.1, cantidad: 3 }])` devuelva `0.3` y que una cantidad negativa siga lanzando `Error("Cantidad inválida")`.
+  3. **Verificación:** `npm test` dentro de `web/` pasa los mismos 4/4 tests de `calcularTotal.test.ts` antes y después sin modificar las pruebas.
+  4. **Commit sugerido:** `refactor: extraer redondeo y cálculo de subtotal en calcularTotal`
