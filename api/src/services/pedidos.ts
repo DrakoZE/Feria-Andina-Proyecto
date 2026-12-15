@@ -39,6 +39,15 @@ interface FilaDetalleInsertadoDb {
   id: number;
 }
 
+interface ItemPedidoCalculado {
+  productoId: number;
+  nombreProducto: string;
+  cantidad: number;
+  precioUnitario: number;
+  descuento: number;
+  subtotal: number;
+}
+
 const SQL_VERIFICAR_COOPERATIVA = `
 SELECT id
 FROM cooperativas
@@ -120,6 +129,81 @@ async function ejecutarEnTransaccion<Resultado>(
   }
 }
 
+async function obtenerProductosPedido(
+  cliente: ClienteDb,
+  entrada: CrearPedidoEntrada
+): Promise<Map<number, FilaProductoPedidoDb>> {
+  const { rows: cooperativas } = await cliente.query<FilaCooperativaDb>(
+    SQL_VERIFICAR_COOPERATIVA,
+    [entrada.cooperativaId]
+  );
+  if (cooperativas.length === 0) {
+    throw new ErrorHttp(404, 'Cooperativa no encontrada');
+  }
+
+  const productosPorId = new Map<number, FilaProductoPedidoDb>();
+  const itemsOrdenados = [...entrada.items].sort(
+    (a, b) => a.productoId - b.productoId
+  );
+
+  for (const item of itemsOrdenados) {
+    const { rows } = await cliente.query<FilaProductoPedidoDb>(
+      SQL_OBTENER_PRODUCTO_BLOQUEADO,
+      [item.productoId]
+    );
+    const producto = rows[0];
+    if (!producto || !producto.activo) {
+      throw new ErrorHttp(404, 'Producto no encontrado');
+    }
+    if (producto.cooperativa_id !== entrada.cooperativaId) {
+      throw new ErrorHttp(
+        400,
+        'Todos los productos deben pertenecer a la misma cooperativa'
+      );
+    }
+    productosPorId.set(producto.id, producto);
+  }
+
+  return productosPorId;
+}
+
+async function descontarStockYCalcularItems(
+  cliente: ClienteDb,
+  entrada: CrearPedidoEntrada,
+  productosPorId: ReadonlyMap<number, FilaProductoPedidoDb>
+): Promise<ItemPedidoCalculado[]> {
+  const itemsCalculados: ItemPedidoCalculado[] = [];
+
+  for (const item of entrada.items) {
+    const { rows: actualizado } = await cliente.query<FilaStockActualizadoDb>(
+      SQL_DESCONTAR_STOCK,
+      [item.cantidad, item.productoId]
+    );
+    if (actualizado.length === 0) {
+      throw new ErrorHttp(409, 'Stock insuficiente');
+    }
+
+    const producto = productosPorId.get(item.productoId)!;
+    const precioUnitario = Number(producto.precio);
+    const subtotal = calcularSubtotalItem(
+      item.cantidad,
+      precioUnitario,
+      item.descuento
+    );
+
+    itemsCalculados.push({
+      productoId: item.productoId,
+      nombreProducto: producto.nombre,
+      cantidad: item.cantidad,
+      precioUnitario,
+      descuento: item.descuento,
+      subtotal,
+    });
+  }
+
+  return itemsCalculados;
+}
+
 /**
  * Crea un pedido de forma transaccional, descuenta stock y calcula totales en el servidor.
  */
@@ -128,72 +212,12 @@ export async function crearPedido(
   consultor: ConsultorDb
 ): Promise<PedidoCreado> {
   return ejecutarEnTransaccion(consultor, async (cliente) => {
-    const { rows: coops } = await cliente.query<FilaCooperativaDb>(
-      SQL_VERIFICAR_COOPERATIVA,
-      [entrada.cooperativaId]
+    const productosPorId = await obtenerProductosPedido(cliente, entrada);
+    const itemsCalculados = await descontarStockYCalcularItems(
+      cliente,
+      entrada,
+      productosPorId
     );
-    if (coops.length === 0) {
-      throw new ErrorHttp(404, 'Cooperativa no encontrada');
-    }
-
-    const itemsOrdenados = [...entrada.items].sort(
-      (a, b) => a.productoId - b.productoId
-    );
-
-    const productosPorId = new Map<number, FilaProductoPedidoDb>();
-    for (const item of itemsOrdenados) {
-      const { rows } = await cliente.query<FilaProductoPedidoDb>(
-        SQL_OBTENER_PRODUCTO_BLOQUEADO,
-        [item.productoId]
-      );
-      const producto = rows[0];
-      if (!producto || !producto.activo) {
-        throw new ErrorHttp(404, 'Producto no encontrado');
-      }
-      if (producto.cooperativa_id !== entrada.cooperativaId) {
-        throw new ErrorHttp(
-          400,
-          'Todos los productos deben pertenecer a la misma cooperativa'
-        );
-      }
-      productosPorId.set(producto.id, producto);
-    }
-
-    const itemsCalculados: Array<{
-      productoId: number;
-      nombreProducto: string;
-      cantidad: number;
-      precioUnitario: number;
-      descuento: number;
-      subtotal: number;
-    }> = [];
-
-    for (const item of entrada.items) {
-      const { rows: actualizado } = await cliente.query<FilaStockActualizadoDb>(
-        SQL_DESCONTAR_STOCK,
-        [item.cantidad, item.productoId]
-      );
-      if (actualizado.length === 0) {
-        throw new ErrorHttp(409, 'Stock insuficiente');
-      }
-
-      const producto = productosPorId.get(item.productoId)!;
-      const precioUnitario = Number(producto.precio);
-      const subtotal = calcularSubtotalItem(
-        item.cantidad,
-        precioUnitario,
-        item.descuento
-      );
-
-      itemsCalculados.push({
-        productoId: item.productoId,
-        nombreProducto: producto.nombre,
-        cantidad: item.cantidad,
-        precioUnitario,
-        descuento: item.descuento,
-        subtotal,
-      });
-    }
 
     const total = calcularTotalPedido(itemsCalculados.map((i) => i.subtotal));
 
