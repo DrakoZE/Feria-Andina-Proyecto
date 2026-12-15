@@ -53,3 +53,10 @@ Los dos refactors se guardaron en commits separados y sus pruebas de servicio (8
 - Repositorio: [DrakoZE/Feria-Andina-Proyecto](https://github.com/DrakoZE/Feria-Andina-Proyecto)
 - PR revisado: [#2](https://github.com/DrakoZE/Feria-Andina-Proyecto/pull/2)
 - Bitácora: `docs/bitacora-m4.md`
+
+## Reflexión (borrador para adaptar)
+
+- **Caso borde que la IA ayudó a detectar:** aceptar descuentos con más precisión que la columna SQL podía guardar; también se cubrió la concurrencia por las últimas unidades.
+- **Sugerencia descartada:** probar transiciones y cancelación de estados dentro de `POST /pedidos`; esos casos pertenecen a otros endpoints.
+- **Comentario más difícil de evaluar:** exigir autenticación para crear pedidos. Se decidió mantener checkout de invitado público y reducir abuso con límite por IP, sin exponer una clave en el frontend.
+- **Regla propuesta para `AGENTS.md`:** “Los endpoints públicos de escritura deben tener validación de tamaño y formato, protección contra abuso probada y límites documentados; nunca incluir secretos de servidor en el frontend. Toda ruta que lea o modifique pedidos existentes debe exigir autorización.”
