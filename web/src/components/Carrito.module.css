@@ -1,0 +1,105 @@
+.carrito {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #d6d3cd;
+  border-radius: 8px;
+  background-color: #faf9f6;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #1f2937;
+}
+
+.vacio {
+  margin: 0;
+  color: #6b7280;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.nombre {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.subtotal {
+  font-size: 0.9rem;
+  color: #065f46;
+}
+
+.controles {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.botonCantidad {
+  padding: 0.25rem 0.55rem;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background-color: #ffffff;
+  cursor: pointer;
+}
+
+.botonCantidad:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.botonQuitar {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #fca5a5;
+  border-radius: 4px;
+  background-color: #fef2f2;
+  color: #b91c1c;
+  cursor: pointer;
+}
+
+.resumen {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.total {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.botonVaciar {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #374151;
+  cursor: pointer;
+}
