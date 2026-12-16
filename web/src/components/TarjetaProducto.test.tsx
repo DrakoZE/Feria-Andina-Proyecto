@@ -3,9 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { TarjetaProducto } from './TarjetaProducto';
 
 describe('TarjetaProducto', () => {
-    it('falla temporalmente para comprobar el CI', () => {
-    expect(true).toBe(false);
-  });
   it('muestra nombre, precio en pesos y stock cuando hay unidades disponibles', () => {
     render(
       <TarjetaProducto
